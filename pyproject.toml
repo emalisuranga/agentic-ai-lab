@@ -11,6 +11,7 @@ dependencies = [
     "fastapi>=0.165.0",
     "langchain-openai>=1.8.5",
     "langgraph>=1.2.24",
+    "openai>=3.60.0",
     "pydantic>=2.14.4",
     "python-dotenv>=1.2.4",
     "uvicorn[standard]>=0.55.0",
