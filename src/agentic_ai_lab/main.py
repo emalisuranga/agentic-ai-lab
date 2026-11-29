@@ -1,18 +1,39 @@
 from fastapi import FastAPI
 from pydantic import BaseModel
 
-app = FastAPI(title="agentic-ai-lab", version="0.1.0")
+app = FastAPI(
+    title="Agentic AI Lab",
+    description="My Agentic AI Engineering Learning Project",
+    version="0.1.0",
+)
 
 
-class HealthResponse(BaseModel):
-    status: str
+# Request data model
+class ChatRequest(BaseModel):
+    message: str
 
 
+# Home endpoint
 @app.get("/")
-def root() -> dict[str, str]:
-    return {"message": "Hello from agentic-ai-lab!"}
+async def root():
+    return {
+        "message": "Welcome to Agentic AI Lab",
+        "status": "running",
+    }
 
 
+# Health check endpoint
 @app.get("/health")
-def health() -> HealthResponse:
-    return HealthResponse(status="ok")
+async def health():
+    return {
+        "status": "ok",
+    }
+
+
+# Chat endpoint
+@app.post("/chat")
+async def chat(request: ChatRequest):
+    return {
+        "received_message": request.message,
+        "status": "message received",
+    }
