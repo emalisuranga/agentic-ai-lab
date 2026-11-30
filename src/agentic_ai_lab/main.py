@@ -1,19 +1,25 @@
+import os
+
+from dotenv import load_dotenv
 from fastapi import FastAPI
+from openai import AsyncOpenAI
 from pydantic import BaseModel
+
+load_dotenv()
 
 app = FastAPI(
     title="Agentic AI Lab",
     description="My Agentic AI Engineering Learning Project",
-    version="0.1.0",
+    version="0.2.0",
 )
 
+client = AsyncOpenAI()
 
-# Request data model
+
 class ChatRequest(BaseModel):
     message: str
 
 
-# Home endpoint
 @app.get("/")
 async def root():
     return {
@@ -22,7 +28,6 @@ async def root():
     }
 
 
-# Health check endpoint
 @app.get("/health")
 async def health():
     return {
@@ -30,10 +35,14 @@ async def health():
     }
 
 
-# Chat endpoint
 @app.post("/chat")
 async def chat(request: ChatRequest):
+    response = await client.responses.create(
+        model=os.getenv("OPENAI_MODEL", "gpt-6-luna"),
+        input=request.message,
+        max_output_tokens=300,
+    )
+
     return {
-        "received_message": request.message,
-        "status": "message received",
+        "answer": response.output_text,
     }
