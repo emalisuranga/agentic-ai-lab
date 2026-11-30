@@ -8,7 +8,7 @@ authors = [
 ]
 requires-python = ">=3.12"
 dependencies = [
-    "fastapi>=0.165.0",
+    "fastapi[standard]>=0.165.0",
     "langchain-openai>=1.8.5",
     "langgraph>=1.2.24",
     "openai>=3.60.0",
