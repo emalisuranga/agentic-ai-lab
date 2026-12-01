@@ -50,14 +50,8 @@ def generate_daily_vocabulary() -> DailyVocabulary:
     if len(vocabulary.words) != 10:
         raise ValueError("Expected exactly 10 vocabulary words")
 
-    n5_count = sum(
-        word.jlpt_level == "N5"
-        for word in vocabulary.words
-    )
-    n4_count = sum(
-        word.jlpt_level == "N4"
-        for word in vocabulary.words
-    )
+    n5_count = sum(word.jlpt_level == "N5" for word in vocabulary.words)
+    n4_count = sum(word.jlpt_level == "N4" for word in vocabulary.words)
 
     if n5_count != 5 or n4_count != 5:
         raise ValueError("Expected 5 N5 words and 5 N4 words")
