@@ -3,7 +3,7 @@ import os
 from dotenv import load_dotenv
 from fastapi import FastAPI, HTTPException
 from openai import AsyncOpenAI, OpenAIError
-from pydantic import BaseModel
+from pydantic import BaseModel, ValidationError
 
 load_dotenv()
 
@@ -19,6 +19,13 @@ MODEL = os.getenv("OPENAI_MODEL")
 
 class ChatRequest(BaseModel):
     message: str
+
+
+class AIExplanation(BaseModel):
+    term: str
+    definition: str
+    example: str
+    difficulty: str
 
 
 @app.get("/")
@@ -44,24 +51,28 @@ async def chat(request: ChatRequest):
         )
 
     try:
-        response = await client.responses.create(
+        response = await client.responses.parse(
             model=MODEL,
             instructions=(
-                "You are a helpful AI programming tutor. "
-                "Explain technical concepts in simple Sinhala."
+                "You are a programming tutor. "
+                "Explain technical concepts in simple Sinhala. "
+                "Return the explanation using the requested structure."
             ),
             input=request.message,
-            max_output_tokens=500,
+            text_format=AIExplanation,
         )
-
-        return {
-            "user_message": request.message,
-            "ai_response": response.output_text,
-            "model": MODEL,
-        }
-
-    except OpenAIError as exc:
+    except (OpenAIError, ValidationError) as exc:
         raise HTTPException(
             status_code=502,
-            detail="Could not get a response from the AI service.",
+            detail="AI service request failed.",
         ) from exc
+
+    result = response.output_parsed
+
+    if result is None:
+        raise HTTPException(
+            status_code=502,
+            detail="AI did not return structured data.",
+        )
+
+    return result.model_dump()
