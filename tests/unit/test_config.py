@@ -9,6 +9,7 @@ def test_defaults_without_env(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.delenv("OPENAI_API_KEY", raising=False)
     monkeypatch.delenv("OPENAI_MODEL", raising=False)
     monkeypatch.delenv("ENVIRONMENT", raising=False)
+    monkeypatch.delenv("DATABASE_URL", raising=False)
 
     settings = Settings(_env_file=None)
 
@@ -16,6 +17,7 @@ def test_defaults_without_env(monkeypatch: pytest.MonkeyPatch) -> None:
     assert settings.environment == "local"
     assert settings.openai_api_key is None
     assert settings.openai_model is None
+    assert settings.database_url is None
 
 
 def test_reads_environment_variables(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -45,3 +47,26 @@ def test_rejects_unknown_environment(monkeypatch: pytest.MonkeyPatch) -> None:
 
     with pytest.raises(ValueError):
         Settings(_env_file=None)
+
+
+def test_database_url_is_secret(monkeypatch: pytest.MonkeyPatch) -> None:
+    url = "postgresql+asyncpg://user:db-password@localhost:5432/japan_buddy"
+    monkeypatch.setenv("DATABASE_URL", url)
+
+    settings = Settings(_env_file=None)
+
+    assert settings.database_url is not None
+    assert settings.database_url.get_secret_value() == url
+    assert "db-password" not in repr(settings)
+
+
+def test_database_url_requires_asyncpg_driver(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setenv("DATABASE_URL", "postgresql://user:db-password@localhost/db")
+
+    with pytest.raises(ValueError, match="postgresql\\+asyncpg://") as exc_info:
+        Settings(_env_file=None)
+
+    # The rejected URL (with its password) must not leak into the error.
+    assert "db-password" not in str(exc_info.value)
