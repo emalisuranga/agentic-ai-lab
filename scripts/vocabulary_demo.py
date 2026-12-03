@@ -1,22 +1,28 @@
-import json
-import os
+"""Generate 10 daily vocabulary words with OpenAI (makes a paid API call).
 
-from dotenv import load_dotenv
+Usage: uv run python scripts/vocabulary_demo.py
+"""
+
+import json
+
 from openai import OpenAI
 
-from agentic_ai_lab.schemas.vocabulary import DailyVocabulary
+from japan_buddy.core.config import get_settings
+from japan_buddy.schemas.vocabulary import DailyVocabulary
 
-load_dotenv()
+settings = get_settings()
 
-if not os.getenv("OPENAI_API_KEY"):
-    raise RuntimeError("OPENAI_API_KEY is missing from .env")
+if settings.openai_api_key is None:
+    raise RuntimeError("OPENAI_API_KEY is not configured")
+if not settings.openai_model:
+    raise RuntimeError("OPENAI_MODEL is not configured")
 
-client = OpenAI()
+client = OpenAI(api_key=settings.openai_api_key.get_secret_value())
 
 
 def generate_daily_vocabulary() -> DailyVocabulary:
     response = client.responses.parse(
-        model=os.getenv("OPENAI_MODEL", "gpt-5.4-mini"),
+        model=settings.openai_model,
         input=[
             {
                 "role": "system",

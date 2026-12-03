@@ -1,7 +1,7 @@
 [project]
-name = "agentic-ai-lab"
+name = "japan-buddy"
 version = "0.1.0"
-description = "Add your description here"
+description = "Japan Buddy: AI-powered Japanese language learning backend"
 readme = "README.md"
 authors = [
     { name = "emalisuranga", email = "37981046+emalisuranga@users.noreply.github.com" }
@@ -9,16 +9,14 @@ authors = [
 requires-python = ">=3.12"
 dependencies = [
     "fastapi[standard]>=0.165.0",
-    "langchain-openai>=1.8.5",
-    "langgraph>=1.2.24",
     "openai>=3.60.0",
     "pydantic>=2.14.4",
-    "python-dotenv>=1.2.4",
+    "pydantic-settings>=2.16.3",
     "uvicorn[standard]>=0.55.0",
 ]
 
 [project.scripts]
-agentic-ai-lab = "agentic_ai_lab:main"
+japan-buddy = "japan_buddy:main"
 
 [build-system]
 requires = ["uv_build>=0.13.10,<0.14.0"]
