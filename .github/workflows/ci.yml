@@ -8,6 +8,24 @@ on:
 jobs:
   test:
     runs-on: ubuntu-latest
+
+    # Throwaway database for integration tests (same major version as
+    # docker-compose.yml).
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_USER: japan_buddy
+          POSTGRES_PASSWORD: japan_buddy
+          POSTGRES_DB: japan_buddy_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U japan_buddy -d japan_buddy_test"
+          --health-interval 5s
+          --health-timeout 3s
+          --health-retries 10
+
     steps:
       - uses: actions/checkout@v5
 
@@ -27,3 +45,8 @@ jobs:
 
       - name: Run tests
         run: uv run pytest -q
+
+      - name: Run integration tests (PostgreSQL)
+        run: uv run pytest -m integration -v
+        env:
+          TEST_DATABASE_URL: postgresql+asyncpg://japan_buddy:japan_buddy@localhost:5432/japan_buddy_test

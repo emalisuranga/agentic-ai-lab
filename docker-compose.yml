@@ -1,0 +1,26 @@
+# Local development services. Start with: docker compose up -d
+#
+# The default credentials are for local development only. Override them via
+# POSTGRES_* variables in .env, and keep DATABASE_URL in sync.
+services:
+  postgres:
+    image: postgres:17
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-japan_buddy}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-japan_buddy}
+      POSTGRES_DB: ${POSTGRES_DB:-japan_buddy}
+    ports:
+      # Bound to localhost only: not reachable from other machines.
+      - "127.0.0.1:${POSTGRES_PORT:-5432}:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+      # Creates the japan_buddy_test database on first start.
+      - ./docker/postgres/init:/docker-entrypoint-initdb.d:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+volumes:
+  postgres_data:

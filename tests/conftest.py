@@ -21,12 +21,16 @@ from japan_buddy.main import create_app
 
 @pytest.fixture
 def settings() -> Settings:
-    """Deterministic settings that ignore `.env`. Tests may mutate them."""
+    """Deterministic settings that ignore `.env`. Tests may mutate them.
+
+    No database is configured, so unit tests never open a DB connection.
+    """
     return Settings(
         _env_file=None,
         environment="test",
         openai_api_key=SecretStr("test-key"),
         openai_model="test-model",
+        database_url=None,
     )
 
 
@@ -42,7 +46,7 @@ def fake_openai() -> SimpleNamespace:
 
 @pytest.fixture
 def app(settings: Settings, fake_openai: SimpleNamespace) -> FastAPI:
-    app = create_app()
+    app = create_app(settings)
     app.dependency_overrides[get_settings] = lambda: settings
     app.dependency_overrides[get_openai_client] = lambda: fake_openai
     return app
