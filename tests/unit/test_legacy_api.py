@@ -1,16 +1,20 @@
-from types import SimpleNamespace
+"""Tests for the pre-existing `/`, `/health` and `/chat` endpoints.
 
-import pytest
+These pin the original API contract: responses and error messages must not
+change while the codebase is restructured.
+"""
+
+from types import SimpleNamespace
+from typing import Any
+
 from fastapi.testclient import TestClient
 from openai import OpenAIError
 
-import agentic_ai_lab.main as main_module
-from agentic_ai_lab.main import app
-
-client = TestClient(app)
+from japan_buddy.api.legacy import AIExplanation
+from japan_buddy.core.config import Settings
 
 
-def test_root() -> None:
+def test_root(client: TestClient) -> None:
     response = client.get("/")
     assert response.status_code == 200
     assert response.json() == {
@@ -19,7 +23,7 @@ def test_root() -> None:
     }
 
 
-def test_health() -> None:
+def test_health(client: TestClient) -> None:
     response = client.get("/health")
     assert response.status_code == 200
     assert response.json() == {"status": "ok"}
@@ -33,15 +37,14 @@ EXPLANATION = {
 }
 
 
-def test_chat(monkeypatch: pytest.MonkeyPatch) -> None:
-    calls: list[dict] = []
+def test_chat(client: TestClient, fake_openai: SimpleNamespace) -> None:
+    calls: list[dict[str, Any]] = []
 
-    async def fake_parse(**kwargs):
+    async def fake_parse(**kwargs: Any) -> SimpleNamespace:
         calls.append(kwargs)
-        return SimpleNamespace(output_parsed=main_module.AIExplanation(**EXPLANATION))
+        return SimpleNamespace(output_parsed=AIExplanation(**EXPLANATION))
 
-    monkeypatch.setattr(main_module.client.responses, "parse", fake_parse)
-    monkeypatch.setattr(main_module, "MODEL", "test-model")
+    fake_openai.responses.parse = fake_parse
 
     response = client.post("/chat", json={"message": "What is an API?"})
 
@@ -51,17 +54,14 @@ def test_chat(monkeypatch: pytest.MonkeyPatch) -> None:
     call = calls[0]
     assert call["model"] == "test-model"
     assert call["input"] == "What is an API?"
-    assert call["text_format"] is main_module.AIExplanation
+    assert call["text_format"] is AIExplanation
     assert "programming tutor" in call["instructions"]
     assert "Sinhala" in call["instructions"]
 
 
-def test_chat_model_not_configured(monkeypatch: pytest.MonkeyPatch) -> None:
-    async def fake_parse(**kwargs):
-        raise AssertionError("OpenAI must not be called without a model")
-
-    monkeypatch.setattr(main_module.client.responses, "parse", fake_parse)
-    monkeypatch.setattr(main_module, "MODEL", None)
+def test_chat_model_not_configured(client: TestClient, settings: Settings) -> None:
+    # fake_openai's default parse raises if OpenAI is called.
+    settings.openai_model = None
 
     response = client.post("/chat", json={"message": "Hello"})
 
@@ -69,12 +69,13 @@ def test_chat_model_not_configured(monkeypatch: pytest.MonkeyPatch) -> None:
     assert response.json() == {"detail": "OPENAI_MODEL is not configured"}
 
 
-def test_chat_ai_service_error(monkeypatch: pytest.MonkeyPatch) -> None:
-    async def fake_parse(**kwargs):
+def test_chat_ai_service_error(
+    client: TestClient, fake_openai: SimpleNamespace
+) -> None:
+    async def fake_parse(**kwargs: Any) -> None:
         raise OpenAIError("connection failed")
 
-    monkeypatch.setattr(main_module.client.responses, "parse", fake_parse)
-    monkeypatch.setattr(main_module, "MODEL", "test-model")
+    fake_openai.responses.parse = fake_parse
 
     response = client.post("/chat", json={"message": "Hello"})
 
@@ -82,13 +83,14 @@ def test_chat_ai_service_error(monkeypatch: pytest.MonkeyPatch) -> None:
     assert response.json() == {"detail": "AI service request failed."}
 
 
-def test_chat_invalid_structured_output(monkeypatch: pytest.MonkeyPatch) -> None:
-    async def fake_parse(**kwargs):
+def test_chat_invalid_structured_output(
+    client: TestClient, fake_openai: SimpleNamespace
+) -> None:
+    async def fake_parse(**kwargs: Any) -> None:
         # The model returned JSON that does not match AIExplanation.
-        main_module.AIExplanation.model_validate({"term": "API"})
+        AIExplanation.model_validate({"term": "API"})
 
-    monkeypatch.setattr(main_module.client.responses, "parse", fake_parse)
-    monkeypatch.setattr(main_module, "MODEL", "test-model")
+    fake_openai.responses.parse = fake_parse
 
     response = client.post("/chat", json={"message": "Hello"})
 
@@ -96,12 +98,13 @@ def test_chat_invalid_structured_output(monkeypatch: pytest.MonkeyPatch) -> None
     assert response.json() == {"detail": "AI service request failed."}
 
 
-def test_chat_no_structured_data(monkeypatch: pytest.MonkeyPatch) -> None:
-    async def fake_parse(**kwargs):
+def test_chat_no_structured_data(
+    client: TestClient, fake_openai: SimpleNamespace
+) -> None:
+    async def fake_parse(**kwargs: Any) -> SimpleNamespace:
         return SimpleNamespace(output_parsed=None)
 
-    monkeypatch.setattr(main_module.client.responses, "parse", fake_parse)
-    monkeypatch.setattr(main_module, "MODEL", "test-model")
+    fake_openai.responses.parse = fake_parse
 
     response = client.post("/chat", json={"message": "Hello"})
 
@@ -109,6 +112,6 @@ def test_chat_no_structured_data(monkeypatch: pytest.MonkeyPatch) -> None:
     assert response.json() == {"detail": "AI did not return structured data."}
 
 
-def test_chat_missing_message() -> None:
+def test_chat_missing_message(client: TestClient) -> None:
     response = client.post("/chat", json={})
     assert response.status_code == 422
